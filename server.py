@@ -288,8 +288,8 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if "/api/" in (self.path or ""):
             # 登入相關網址只記路徑：回呼網址裡有 Google 的一次性 code 和 state
-            if self.path.startswith("/api/auth/"):
-                args = (re.sub(r"\?\S*", "", str(args[0])),) + args[1:]
+            if self.path.startswith("/api/auth/") and args and isinstance(args[0], str):
+                args = (re.sub(r"\?\S*", "", args[0]),) + args[1:]
             super().log_message(fmt, *args)
 
 
