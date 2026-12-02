@@ -549,10 +549,16 @@
             `Question: ${q ? q.text : ''}\nMy choice: ${d.text}\n` +
             `Outcomes already listed: ${existing.length ? '\n' + existing.map((s) => '- ' + s).join('\n') : 'none'}\n\n` +
             task +
-            `Check every dimension before answering:\n` +
-            `- How the other people involved respond: they agree / they refuse outright / they agree only with conditions or counter-propose / they stall or don't respond.\n` +
+            `Split by how things could actually play out, checking every dimension:\n` +
+            `- How the other people involved respond: they agree fully / agree with conditions or counter-propose / refuse / stall or don't respond.\n` +
             `- What happens to me: money, time, career, relationships, health — including side effects nobody intended.\n` +
-            `Do not list only positive outcomes: refusal and failure must be represented if they are realistic. Honestly estimate how likely each is.\n` +
+            `- These are things to check, not buckets to fill one each. Start from the most likely way this goes and split it into its distinct versions: ` +
+            `if success is the likely path, list its different kinds (e.g. a clear win vs a smaller win with trade-offs); if failure is, list its different kinds (a clean no vs a costly failure).\n` +
+            `Then rate each one honestly:\n` +
+            `- Let this situation decide the mix of good, neutral and bad. A careful, low-risk choice may have mostly good outcomes; a long shot may have mostly bad ones. ` +
+            `Do not default to one good outcome, and do not leave out failure when it is realistic.\n` +
+            `- tone is what the outcome means for the user's goal, not whether the other side said yes: a yes with acceptable conditions can still be good.\n` +
+            `- Honestly estimate how likely each is.\n` +
             `tone: good | neutral | bad. like: high (likely) | mid (possible) | low (unlikely).\n` +
             `Output format: {"outcomes": [{"text": "...", "tone": "good|neutral|bad", "like": "high|mid|low"}]}`
         );
@@ -576,7 +582,7 @@
               ? `The consequences so far are NOT exhaustive. Return ONLY the important possibilities that are missing (1–4 items), none overlapping an existing one.\n`
               : `List 3–5 consequences that are mutually exclusive and together cover what can realistically happen next.\n`) +
             `Consider how the other people involved react next, and what it means for me: money, time, career, relationships, health. ` +
-            `Include bad developments if they are realistic, and honestly estimate how likely each is.\n` +
+            `Let this situation decide how many are good, neutral or bad (do not default to one good one), include failure when it is realistic, and honestly estimate how likely each is.\n` +
             `tone: good | neutral | bad. like: high (likely) | mid (possible) | low (unlikely).\n` +
             `Output format: {"outcomes": [{"text": "...", "tone": "good|neutral|bad", "like": "high|mid|low"}]}`
         );
