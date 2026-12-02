@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>WhatIfPlan</title>
+  <defs>
+    <!-- 柔和的藍到藍綠：多數人最偏好、也最放鬆的色相，飽和度壓低避免刺眼 -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B9FD6"/>
+      <stop offset="1" stop-color="#46B3A2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".3" cy=".22" r=".75">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <!-- 一個起點分成兩條路：先走一遍每個選擇 -->
+  <g fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round">
+    <path d="M212 256c56 0 56 96 101 96" stroke="#DDF1EE"/>
+    <path d="M178 256h34c56 0 56-96 112-96h6"/>
+  </g>
+  <circle cx="146" cy="256" r="40" fill="#fff"/>
+  <circle cx="366" cy="160" r="40" fill="#fff"/>
+  <circle cx="366" cy="352" r="38" fill="none" stroke="#DDF1EE" stroke-width="24"/>
+</svg>

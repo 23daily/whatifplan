@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WhatIfPlan｜先走一遍</title>
+<meta name="description" content="先走一遍：寫下你在猶豫的事，AI 幫你推演每個選擇的好壞，並為每種可能的結果備好對策。" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="theme-color" content="#5B9FD6" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#f5f4ef; --dot:#d9d6cc; --card:#ffffff; --ink:#1d1c1a; --muted:#6c6960; --line:#e3e0d6; --soft:#efede6;
+  --q:#2f2c7a; --q-ink:#ffffff; --d:#2563eb; --good:#15803d; --neutral:#a16207; --bad:#c2410c;
+  --ai:#7c3aed; --ai-soft:#f1ebff; --me:#0f766e; --me-soft:#e2f5f2; --star:#d97706;
+  --shadow:0 1px 2px rgba(20,18,10,.06),0 6px 20px rgba(20,18,10,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141412; --dot:#2a2925; --card:#1e1d1a; --ink:#f1efe8; --muted:#a19d92; --line:#33312c; --soft:#262521;
+  --q:#4b47b8; --d:#60a5fa; --good:#4ade80; --neutral:#fbbf24; --bad:#fb923c;
+  --ai:#a78bfa; --ai-soft:#2a2340; --me:#2dd4bf; --me-soft:#13302c; --star:#fbbf24;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+}}
+:root[data-theme="dark"]{
+  --bg:#141412; --dot:#2a2925; --card:#1e1d1a; --ink:#f1efe8; --muted:#a19d92; --line:#33312c; --soft:#262521;
+  --q:#4b47b8; --d:#60a5fa; --good:#4ade80; --neutral:#fbbf24; --bad:#fb923c;
+  --ai:#a78bfa; --ai-soft:#2a2340; --me:#2dd4bf; --me-soft:#13302c; --star:#fbbf24;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+html[lang="ja"] body{font-family:"Noto Sans JP","Noto Sans TC",system-ui,sans-serif}
+.lang-switch{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);flex-shrink:0}
+.lang-switch a{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.lang-switch a+a{border-left:1px solid var(--line)}
+.lang-switch a:hover{color:var(--ink)}
+.lang-switch a.active{background:var(--ink);color:var(--bg);font-weight:700}
+.depth-switch{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);flex-shrink:0;font-size:13px}
+.depth-switch .lbl{padding:0 8px 0 10px;color:var(--muted);white-space:nowrap}
+.depth-switch button{border:0;border-left:1px solid var(--line);background:none;min-height:32px;padding:0 10px;color:var(--muted);font:inherit;white-space:nowrap;cursor:pointer}
+.depth-switch button:hover{color:var(--ink)}
+.depth-switch button.active{background:var(--ink);color:var(--bg);font-weight:700}
+#landing>.lang-switch{position:absolute;top:16px;right:16px;z-index:2}
+
+/* ---------- Landing ---------- */
+#landing{position:fixed;inset:0;display:grid;place-items:center;padding:24px 16px;overflow:auto;
+  background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+#landing .deco{position:absolute;inset:0;pointer-events:none;opacity:.55}
+#landing{grid-template-columns:minmax(0,1fr)} /* 欄寬跟著螢幕，窄螢幕不會被內容撐出去 */
+@media (max-width:600px){#landing{padding-top:68px}} /* 讓出右上角的語言切換 */
+.land{position:relative;width:min(720px,100%);min-width:0;justify-self:center;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--muted);letter-spacing:.08em}
+.brand svg{width:22px;height:22px}
+.tagline{margin:14px 0 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px;font-size:clamp(15px,2.3vw,18px);line-height:1.5}
+.tagline b{font-weight:900;color:var(--q);letter-spacing:.04em}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tagline b{color:#a9a6f2}}
+:root[data-theme="dark"] .tagline b{color:#a9a6f2}
+.tagline span{color:var(--muted)}
+.tagline b::after{content:"—";margin-left:10px;font-weight:400;color:var(--line)}
+.land h1{font-size:clamp(34px,6.4vw,60px);line-height:1.12;font-weight:900;margin:10px 0 12px;letter-spacing:-.01em}
+.land p.sub{color:var(--muted);font-size:clamp(15px,2.2vw,17px);line-height:1.7;margin:0 auto 28px;max-width:30em}
+.ask{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:14px 14px 12px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px rgba(0,0,0,.06);transition:border-color .2s,box-shadow .2s;text-align:left;cursor:text}
+.ask:focus-within{border-color:var(--q)}
+.ask textarea{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:18px;line-height:1.6;padding:6px 0 0;min-height:calc(1.6em + 6px);resize:none;max-height:40vh;overflow-y:auto;display:block}
+.ask .ask-bar{display:flex;align-items:center;gap:12px;margin-top:10px}
+.ask .ask-hint{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask button{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--q);color:#fff;display:grid;place-items:center;cursor:pointer;transition:filter .15s,transform .15s}
+.ask button svg{width:22px;height:22px}
+.ask button:hover{filter:brightness(1.12)}
+.ask button:active{transform:scale(.94)}
+@media (max-width:600px){.ask .ask-hint{display:none}}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;color:var(--ink);transition:transform .15s,border-color .15s}
+.chip:hover{border-color:var(--q);transform:translateY(-1px)}
+.resume{margin-top:26px;font-size:14px;color:var(--muted)}
+.resume button{border:0;background:none;color:var(--q);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .resume button{color:var(--d)}}
+.legend{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:34px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.copyright{margin-top:28px;font-size:12px;color:var(--muted);text-align:center}
+.copyright a{color:inherit;text-decoration:none}
+.copyright a:hover{text-decoration:underline}
+.panel .copyright{margin-top:18px;text-align:left}
+
+/* ---------- App ---------- */
+#app{position:fixed;inset:0}
+.bar{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:5}
+.bar .brand{cursor:pointer;flex-shrink:0}
+.bar .title{flex:1;min-width:4em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .count{font-size:13px;color:var(--muted);white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--q);border-color:var(--q);color:#fff}
+.stage{position:absolute;left:0;right:340px;top:56px;bottom:0;overflow:hidden;cursor:grab;touch-action:none;
+  background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+.stage.panning{cursor:grabbing}
+body.nopanel .stage{right:0}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+#edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#edges path{fill:none;stroke-width:2;stroke-linecap:round}
+#edges path.rec{stroke-width:3.5}
+
+.card{position:absolute;left:0;top:0;width:250px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:var(--shadow);cursor:default;
+  border-left:4px solid var(--c);will-change:transform}
+.card.enter{animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+.card.sel{outline:2px solid var(--c);outline-offset:2px}
+/* 卡片展開按鈕後會蓋到下一張：選取的在上，滑鼠滑過或正在編輯的最上 */
+.card{z-index:1} .card.sel{z-index:2} .card:hover,.card:focus-within{z-index:3}
+.card.question{--c:var(--q);background:var(--q);color:var(--q-ink);border-color:var(--q)}
+.card.decision{--c:var(--d)}
+.card.outcome.good{--c:var(--good)} .card.outcome.neutral{--c:var(--neutral)} .card.outcome.bad{--c:var(--bad)}
+.card.isrec{box-shadow:0 0 0 3px color-mix(in srgb,var(--star) 35%,transparent),var(--shadow)}
+.tagrow{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11.5px;font-weight:700;letter-spacing:.04em}
+.tag{color:var(--c)}
+.question .tag{color:rgba(255,255,255,.75)}
+.by{border-radius:6px;padding:1px 6px;font-size:10.5px}
+.by.ai{background:var(--ai-soft);color:var(--ai)}
+.by.me{background:var(--me-soft);color:var(--me)}
+.question .by{background:rgba(255,255,255,.16);color:#fff}
+.recbadge{margin-left:auto;color:var(--star);font-size:11.5px}
+.x{margin-left:auto;border:0;background:none;color:var(--muted);font-size:14px;line-height:1;padding:2px 4px;border-radius:6px;opacity:.3}
+.recbadge+.x,.x+.x{margin-left:0}
+.x.keep{display:grid;place-items:center}
+.x.keep svg{width:14px;height:14px}
+.x.keep:hover{color:var(--d)}
+.question .x.keep:hover{color:#fff}
+.btn.keep{display:block;width:100%;margin:6px 0 4px;color:var(--d);text-align:left}
+.card:hover .x,.card.sel .x{opacity:.8}
+.x:hover{background:var(--soft);color:var(--bad);opacity:1}
+.btn.prune{display:block;width:100%;margin:14px 0 4px;color:var(--bad);text-align:left}
+.toast button{margin-left:14px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+.question .x{color:rgba(255,255,255,.8)} .question .x:hover{background:rgba(255,255,255,.15)}
+.txt{font-size:14.5px;line-height:1.5;font-weight:500;white-space:pre-wrap;outline:0;word-break:break-word;min-height:1.5em;border-radius:6px}
+.question .txt{font-size:15.5px;font-weight:700}
+.txt[contenteditable="true"]{background:var(--soft);padding:2px 6px;margin:0 -6px;cursor:text}
+.question .txt[contenteditable="true"]{background:rgba(255,255,255,.14)}
+.txt:empty:before{content:attr(data-ph);color:var(--muted)}
+.question .txt:empty:before{color:rgba(255,255,255,.6)}
+.meta{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.pill{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500}
+.pill.tone{color:#fff;border-color:transparent;background:var(--c)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.tone{color:#111}}
+:root[data-theme="dark"] .pill.tone{color:#111}
+.score{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.score.pos{color:var(--good)} .score.neg{color:var(--bad)}
+.acts{display:none;gap:6px;margin-top:9px;flex-wrap:wrap}
+.card:hover .acts,.card.sel .acts{display:flex}
+.act{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:500}
+.act:hover{border-color:var(--c)}
+.act.ai{background:var(--ai-soft);border-color:transparent;color:var(--ai)}
+.act.ai:hover{border-color:var(--ai)}
+.question .act{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.question .act.ai{background:#fff;color:var(--q)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .question .act.ai{color:#2f2c7a}}
+.thinking{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:12.5px;color:var(--ai);font-weight:500}
+.question .thinking{color:#fff}
+.thinking i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+.thinking i:nth-child(2){animation-delay:.15s} .thinking i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+.fold{position:absolute;right:-13px;top:50%;transform:translateY(-50%);min-width:24px;height:24px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:700;padding:0 6px;z-index:2}
+.fold:hover{color:var(--ink);border-color:var(--muted)}
+body.vert .card{width:210px}
+body.vert .fold{right:auto;left:50%;top:auto;bottom:-13px;transform:translateX(-50%)}
+
+/* ---------- Panel ---------- */
+.panel{position:absolute;right:0;top:56px;bottom:0;width:340px;background:var(--card);border-left:1px solid var(--line);overflow-y:auto;padding:18px 18px 40px;z-index:4}
+body.nopanel .panel{display:none}
+.panel h4{margin:22px 0 10px;font-size:12px;letter-spacing:.08em;color:var(--muted);display:flex;align-items:center;gap:8px}
+.panel h4:first-child{margin-top:0}
+.panel h4 .btn{margin-left:auto;padding:4px 10px;font-size:12.5px;letter-spacing:0}
+.pq{font-size:17px;font-weight:700;line-height:1.45;margin:0}
+.crumbs{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px}
+.crumbs a{color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.reccard{border-radius:14px;padding:14px;background:var(--ai-soft);border:1px solid color-mix(in srgb,var(--ai) 25%,transparent)}
+.reccard .pick{font-weight:700;font-size:15px;line-height:1.5;display:flex;gap:6px;cursor:pointer}
+.reccard .pick b{color:var(--star)}
+.reccard p{margin:8px 0 0;font-size:13.5px;line-height:1.7;color:var(--ink)}
+.reccard ul{margin:10px 0 0;padding-left:18px;font-size:13.5px;line-height:1.7}
+.stale{font-size:12.5px;color:var(--bad);margin-top:8px}
+.empty{font-size:13.5px;color:var(--muted);line-height:1.6;background:var(--soft);border-radius:12px;padding:12px}
+.rank{display:flex;flex-direction:column;gap:8px}
+.rk{display:grid;grid-template-columns:1fr 46px;gap:4px 8px;align-items:center;cursor:pointer;padding:6px 8px;border-radius:10px}
+.rk:hover{background:var(--soft)}
+.rk .t{font-size:13.5px;line-height:1.4}
+.rk .v{font-size:12.5px;font-weight:700;text-align:right}
+.rk .bar2{grid-column:1/3;height:6px;border-radius:3px;background:var(--soft);position:relative;overflow:hidden}
+.rk .bar2 i{position:absolute;top:0;bottom:0;border-radius:3px}
+.adv{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-radius:10px;background:var(--me-soft);font-size:13.5px;line-height:1.6;margin-bottom:8px}
+.adv span{flex:1}
+.adv button{border:0;background:none;color:var(--muted);padding:0 2px}
+.advform textarea{width:100%;min-height:64px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:10px;outline:0}
+.advform textarea:focus{border-color:var(--me)}
+.advform .btn{margin-top:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--card);padding:7px 4px;font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+.row{display:flex;flex-direction:column;gap:8px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:22px;border-top:1px dashed var(--line);padding-top:14px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13.5px;line-height:1.6;box-shadow:var(--shadow);z-index:20}
+.pd{font-size:14.5px;line-height:1.55;font-weight:500;margin:0}
+.oclist{display:flex;flex-direction:column;gap:6px}
+.oc{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--c);cursor:pointer;font-size:13.5px;line-height:1.5}
+.oc:hover{border-color:var(--muted);border-left-color:var(--c)}
+.oc.on{outline:2px solid var(--c);outline-offset:1px}
+.oc.good{--c:var(--good)} .oc.neutral{--c:var(--neutral)} .oc.bad{--c:var(--bad)}
+.oc .tl{font-size:11.5px;font-weight:700;color:var(--c);white-space:nowrap;padding-top:1px}
+.oc .ll{font-size:11.5px;color:var(--muted);white-space:nowrap;padding-top:1px}
+.ocform{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.ocform textarea{width:100%;min-height:48px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:9px 10px;outline:0}
+.ocform textarea:focus{border-color:var(--d)}
+.ocform .seg button{padding:5px 2px;font-size:12.5px}
+.ocbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.aib{background:var(--ai-soft);border-color:transparent;color:var(--ai);font-weight:700}
+.btn.aib:hover{border-color:var(--ai)}
+.btn[disabled]{opacity:.5;cursor:default}
+.mece{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+.zoomctl{position:absolute;left:16px;bottom:16px;display:flex;gap:6px;z-index:3}
+.zoomctl .btn{padding:7px 10px}
+
+@media (max-width:760px){
+  .stage{right:0;bottom:46vh}
+  body.nopanel .stage{bottom:0}
+  .panel{top:auto;height:46vh;width:auto;left:0;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}
+  .bar .count,.bar .hide-sm{display:none}
+  .zoomctl{bottom:calc(46vh + 12px)}
+  body.nopanel .zoomctl{bottom:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= Landing ================= -->
+<section id="landing">
+  <nav class="lang-switch" aria-label="語言" data-i18n-attr="aria-label:lang.label"><a href="?lang=en" data-lang="en" lang="en" hreflang="en">EN</a><a href="?lang=ja" data-lang="ja" lang="ja" hreflang="ja">日本語</a><a href="?lang=zh-Hant" data-lang="zh-Hant" lang="zh-Hant" hreflang="zh-Hant">繁中</a></nav>
+  <svg class="deco" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="var(--line)" stroke-width="2">
+      <path d="M-20 400 C 120 400, 120 220, 260 220"/><path d="M-20 400 C 120 400, 120 580, 260 580"/>
+      <path d="M260 220 C 340 220, 340 140, 420 140"/><path d="M260 220 C 340 220, 340 300, 420 300"/>
+      <path d="M1220 400 C 1080 400, 1080 200, 940 200"/><path d="M1220 400 C 1080 400, 1080 600, 940 600"/>
+      <path d="M940 600 C 860 600, 860 520, 780 520"/><path d="M940 600 C 860 600, 860 690, 780 690"/>
+    </g>
+  </svg>
+  <div class="land">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M7 12h3c3 0 3-7 7-7M10 12c3 0 3 7 7 7"/></svg><span data-i18n="brand">WhatIfPlan</span></div>
+    <p class="tagline" data-i18n-html="land.tagline"><b>先走一遍</b><span>每個選擇的好壞，每種結果的對策</span></p>
+    <h1 data-i18n="land.title">你想要做什麼決定？</h1>
+    <p class="sub" data-i18n="land.sub"></p>
+    <form class="ask" id="askForm">
+      <textarea id="askInput" rows="1" autocomplete="off" placeholder="例如：我想跟主管談加薪"></textarea>
+      <div class="ask-bar">
+        <span class="ask-hint" data-i18n="land.hint">Enter 開始長樹・Shift + Enter 換行</span>
+        <button type="submit" title="開始長樹" aria-label="開始長樹" data-i18n-attr="title:land.go,aria-label:land.go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+      </div>
+    </form>
+    <div class="chips" id="chips"></div>
+    <div class="resume" id="resume" hidden><span data-i18n="land.or">或</span> <button id="resumeBtn"></button></div>
+    <div class="legend">
+      <span><i style="background:var(--q)"></i><span data-i18n="type.question"></span></span>
+      <span><i style="background:var(--d)"></i><span data-i18n="type.decision"></span></span>
+      <span><i style="background:var(--good)"></i><span data-tone="good"></span></span>
+      <span><i style="background:var(--neutral)"></i><span data-tone="neutral"></span></span>
+      <span><i style="background:var(--bad)"></i><span data-tone="bad"></span></span>
+    </div>
+    <footer class="copyright">© 2026 <a href="https://23daily.ai">23daily.ai</a>.</footer>
+  </div>
+</section>
+
+<!-- ================= App ================= -->
+<section id="app" hidden>
+  <header class="bar">
+    <div class="brand" id="home" title="" data-i18n-attr="title:home.title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M7 12h3c3 0 3-7 7-7M10 12c3 0 3 7 7 7"/></svg></div>
+    <div class="title" id="title"></div>
+    <div class="count" id="count"></div>
+    <nav class="lang-switch" aria-label="語言" data-i18n-attr="aria-label:lang.label"><a href="?lang=en" data-lang="en" lang="en" hreflang="en">EN</a><a href="?lang=ja" data-lang="ja" lang="ja" hreflang="ja">日本語</a><a href="?lang=zh-Hant" data-lang="zh-Hant" lang="zh-Hant" hreflang="zh-Hant">繁中</a></nav>
+    <div class="depth-switch" id="depthSw" role="group" title="" data-i18n-attr="title:depth.tip,aria-label:depth.label"><span class="lbl hide-sm" data-i18n="depth.label">AI 思考</span><button type="button" data-depth="1" data-i18n="depth.one">一層</button><button type="button" data-depth="2" data-i18n="depth.two">兩層</button></div>
+    <button class="btn hide-sm" id="orientBtn">↕ 改成直向</button>
+    <button class="btn hide-sm" id="exportBtn" data-i18n="export">匯出</button>
+    <button class="btn" id="panelBtn" data-i18n="panel.toggle">建議面板</button>
+  </header>
+  <div class="stage" id="stage"><div class="world" id="world"><svg id="edges"></svg></div></div>
+  <aside class="panel" id="panel"></aside>
+  <div class="zoomctl">
+    <button class="btn" id="zoomOut" title="" data-i18n-attr="title:zoom.out">−</button>
+    <button class="btn" id="zoomIn" title="" data-i18n-attr="title:zoom.in">＋</button>
+    <button class="btn" id="fitBtn" data-i18n="fit">置中全部</button>
+  </div>
+</section>
+<div class="toast" id="toast" hidden></div>
+
+<script src="shared/i18n.js?v=5"></script>
+<script src="shared/core.js?v=5"></script>
+<script>
+const { AI, TONE, LIKE, node, score, fmt, find, parentOf, pathTo, count, Store } = DT;
+const KEY = 'dt-canvas-v1';
+const STEP = 320, VGAP = 16, ROWGAP = 64, HGAP = 14;
+let orient = 'h'; // always open left-to-right; top-down is a per-session toggle
+let W = orient === 'v' ? 210 : 250;
+function setOrient(o) {
+  orient = o; W = o === 'v' ? 210 : 250;
+  document.body.classList.toggle('vert', o === 'v');
+  const b = document.getElementById('orientBtn'); if (b) b.textContent = t(o === 'v' ? 'orient.toH' : 'orient.toV');
+}
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let root = null, sel = null, collapsed = {}, busy = {}, recBusy = {}, editingId = null;
+let newTone = 'neutral', newLike = 'mid', refocus = null;
+const els = new Map();
+let cur = {}, H = {}, target = {};
+const view = { x: 60, y: 60, k: 1 };
+
+/* ================= Landing ================= */
+let phI = 0;
+function renderLanding() {
+  const chips = $('#chips'); chips.innerHTML = '';
+  DT.EXAMPLES.forEach((e) => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.type = 'button'; b.textContent = `${e.icon} ${e.text}`;
+    b.onclick = () => ask(e.text);
+    chips.appendChild(b);
+  });
+  $('#askInput').placeholder = t('land.ph', { x: DT.EXAMPLES[phI].text });
+  document.querySelectorAll('.legend [data-tone]').forEach((el) => (el.textContent = TONE[el.dataset.tone].label));
+  const s = Store.load(KEY);
+  $('#resume').hidden = !(s && s.root);
+  if (s && s.root) {
+    $('#resumeBtn').textContent = t('land.resume', { q: s.root.text });
+    $('#resumeBtn').onclick = () => { root = s.root; collapsed = s.collapsed || {}; openApp(); sel = root.id; commit(); requestAnimationFrame(fit); };
+  }
+}
+setInterval(() => { phI = (phI + 1) % DT.EXAMPLES.length; $('#askInput').placeholder = t('land.ph', { x: DT.EXAMPLES[phI].text }); }, 2600);
+$('#askForm').onsubmit = (e) => {
+  e.preventDefault();
+  ask($('#askInput').value.trim() || DT.EXAMPLES[phI].text);
+};
+// Enter 送出，Shift+Enter 換行；輸入法選字時按 Enter 不送出
+function fitAsk() { const a = $('#askInput'); a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
+// 點輸入框空白處（提示列以外）也能聚焦
+$('#askForm').addEventListener('mousedown', (e) => { if (!e.target.closest('button,textarea')) { e.preventDefault(); $('#askInput').focus(); } });
+$('#askInput').addEventListener('input', fitAsk);
+addEventListener('resize', fitAsk);
+$('#askInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('#askForm').requestSubmit(); }
+});
+// 第一次問問題時才要求 Google 登入；登入回來後自動接著開始這個問題
+let asking = false;
+async function ask(text) {
+  if (asking) return;
+  asking = true;
+  try {
+    const a = await DT.Auth.ensure(text);
+    if (a === 'ok') start(text);
+    else if (a === 'unavailable') toast(t('login.unavailable'));
+  } finally { if (document.visibilityState !== 'hidden') asking = false; }
+}
+$('#home').onclick = () => { $('#app').hidden = true; $('#landing').hidden = false; $('#askInput').value = ''; fitAsk(); renderLanding(); };
+
+function openApp() {
+  $('#landing').hidden = true; $('#app').hidden = false;
+  els.forEach((el) => el.remove()); els.clear(); cur = {};
+}
+function start(text) {
+  root = node('question', text, 'me'); collapsed = {}; sel = root.id;
+  openApp(); commit();
+  view.k = 1;
+  if (orient === 'v') { view.x = $('#stage').clientWidth / 2; view.y = 40; }
+  else { view.x = 40; view.y = $('#stage').clientHeight / 2 - 40; }
+  applyView();
+  autoGrow(root, true);
+}
+
+/* ================= AI actions ================= */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function addStaggered(parent, nodes) {
+  for (const n of nodes) { parent.children.push(n); markStale(parent); commit(); await wait(110); }
+}
+async function aiDecisions(q) {
+  busy[q.id] = true; commit();
+  const texts = await AI.decisions(root, q);
+  busy[q.id] = false;
+  if (!texts.length) { toast(t('toast.noMore')); commit(); return; }
+  await addStaggered(q, texts.map((t) => node('decision', t, 'ai')));
+}
+async function aiOutcomes(d) {
+  const q = parentOf(root, d.id);
+  busy[d.id] = true; commit();
+  const outs = await AI.outcomes(root, d);
+  busy[d.id] = false;
+  if (!outs.length) { toast(t('toast.noMore')); commit(); return; }
+  await addStaggered(d, outs.map((o) => node('outcome', o.text, 'ai', { tone: o.tone, like: o.like })));
+}
+async function aiRecommend(q) {
+  recBusy[q.id] = true; commit();
+  q.rec = await AI.recommend(root, q); q.recStale = false;
+  recBusy[q.id] = false; commit();
+}
+// AI 一次想幾層：1 = 只想行動；2 = 再推演每個行動的結果並推薦。預設 1，記在這台瀏覽器
+let depth = 1;
+try { depth = localStorage.getItem('dt-depth') === '2' ? 2 : 1; } catch (e) {}
+function setDepth(d) {
+  depth = d === 2 ? 2 : 1;
+  try { localStorage.setItem('dt-depth', String(depth)); } catch (e) {}
+  document.querySelectorAll('#depthSw [data-depth]').forEach((b) => { const on = +b.dataset.depth === depth; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+}
+setDepth(depth);
+$('#depthSw').addEventListener('click', (e) => { const b = e.target.closest('[data-depth]'); if (b) setDepth(+b.dataset.depth); });
+async function autoGrow(q, fitAfter) {
+  await aiDecisions(q);
+  if (fitAfter) fit();
+  if (depth === 1) return;
+  await Promise.all(q.children.filter((d) => !d.children.length).map((d) => aiOutcomes(d)));
+  if (fitAfter) fit();
+  await aiRecommend(q);
+}
+async function aiFollow(o) {
+  busy[o.id] = true; commit();
+  const qt = await AI.followup(root, o);
+  busy[o.id] = false;
+  const q = node('question', qt, 'ai');
+  o.children.push(q); delete collapsed[o.id]; sel = q.id; commit(); focusNode(q.id);
+  await autoGrow(q);
+  focusNode(q.id);
+}
+
+// 我如何對應：在結果底下開一個「我怎麼對應？」的問題，直接讓我寫下自己的對策
+function addResponse(o) {
+  const q = node('question', DT.MockAI.respondQ(o), 'me');
+  o.children.push(q); delete collapsed[o.id];
+  addManual(q, 'decision');
+}
+
+/* ================= Tree mutations ================= */
+function questionOf(n) {
+  const p = pathTo(root, n.id) || [root];
+  for (let i = p.length - 1; i >= 0; i--) if (p[i].type === 'question') return p[i];
+  return root;
+}
+function markStale(n) { const q = questionOf(n); if (q.rec) q.recStale = true; }
+function remove(n) {
+  const p = parentOf(root, n.id); if (!p) return;
+  p.children = p.children.filter((c) => c !== n);
+  if (p.type === 'question' && p.rec && p.rec.pickId === n.id) p.rec = null;
+  markStale(p);
+  if (sel === n.id) sel = p.id;
+}
+// 剪枝：刪掉這張卡片和底下所有卡片，可以復原最近一次
+let lastPrune = null;
+function prune(n) {
+  if (!n || n === root) return;
+  const p = parentOf(root, n.id); if (!p) return;
+  const q = questionOf(p), k = count(n);
+  lastPrune = { pid: p.id, index: p.children.indexOf(n), node: n, rec: p.rec || null, recStale: p.recStale, qid: q.id, qStale: q.recStale };
+  remove(n); commit();
+  toast(t('prune.done', { n: k }), t('prune.undo'), undoPrune);
+}
+// 只保留從根到這張卡片的路線：沿路每一層只留這條路上的那張，其他兄弟分支都移除（這張底下的保留）
+function otherBranchCount(n) {
+  const p = pathTo(root, n.id) || [];
+  let k = 0;
+  for (let i = 0; i < p.length - 1; i++) for (const c of p[i].children) if (c !== p[i + 1]) k += count(c);
+  return k;
+}
+function hasOtherBranches(n) {
+  const p = pathTo(root, n.id) || [];
+  for (let i = 0; i < p.length - 1; i++) if (p[i].children.length > 1) return true;
+  return false;
+}
+function keepPath(n) {
+  if (!n || n === root) return;
+  const k = otherBranchCount(n);
+  if (!k) return;
+  lastPrune = { snap: JSON.stringify(root), collapsed: { ...collapsed }, sel: n.id };
+  const p = pathTo(root, n.id);
+  for (let i = 0; i < p.length - 1; i++) {
+    const par = p[i], keep = p[i + 1];
+    if (par.children.length < 2) continue;
+    par.children = [keep];
+    if (par.type === 'question' && par.rec && par.rec.pickId !== keep.id) par.rec = null;
+    markStale(par);
+    delete collapsed[par.id];
+  }
+  sel = n.id; commit(); requestAnimationFrame(fit);
+  toast(t('keep.done', { n: k }), t('prune.undo'), undoPrune);
+}
+function undoPrune() {
+  const u = lastPrune; lastPrune = null; if (!u) return;
+  if (u.snap) { root = JSON.parse(u.snap); collapsed = u.collapsed; sel = u.sel; hideToast(); commit(); requestAnimationFrame(fit); return; }
+  const p = find(root, u.pid); if (!p) return;
+  p.children.splice(Math.min(u.index, p.children.length), 0, u.node);
+  if (u.rec) { p.rec = u.rec; p.recStale = u.recStale; }
+  const q = find(root, u.qid); if (q) q.recStale = u.qStale;
+  sel = u.node.id; hideToast(); commit();
+}
+function addManual(parent, type) {
+  const n = node(type, '', 'me', type === 'outcome' ? { tone: 'neutral', like: 'mid' } : {});
+  parent.children.push(n); delete collapsed[parent.id]; sel = n.id; markStale(parent);
+  commit(); setTimeout(() => edit(n.id), 380);
+}
+function commit() {
+  Store.save(KEY, { root, collapsed });
+  render(); renderPanel();
+}
+
+/* ================= Rendering ================= */
+function cardHTML(n) {
+  const tag = t('type.' + n.type);
+  const parent = parentOf(root, n.id);
+  const isRec = n.type === 'decision' && parent && parent.rec && parent.rec.pickId === n.id;
+  const by = n.by === 'ai' ? `<span class="by ai">${t('by.ai')}</span>` : `<span class="by me">${t('by.me')}</span>`;
+  let meta = '';
+  if (n.type === 'outcome') meta = `<button class="pill tone" data-act="tone" title="${t('card.cycle')}">${TONE[n.tone].label}</button><button class="pill" data-act="like" title="${t('card.cycle')}">${LIKE[n.like].label}</button>`;
+  if (n.type === 'decision' && n.children.length) { const s = score(n); meta = `<span class="score ${s > 0.05 ? 'pos' : s < -0.05 ? 'neg' : ''}">${t('card.ev', { v: fmt(s) })}</span>`; }
+  const ph = t('ph.' + n.type);
+  let acts;
+  if (busy[n.id]) acts = `<div class="thinking"><i></i><i></i><i></i>${t('thinking')}</div>`;
+  else if (n.type === 'question') acts = `<div class="acts"><button class="act ai" data-act="ai-dec">${t(n.children.length ? 'act.aiDecMore' : 'act.aiDec')}</button><button class="act" data-act="add-dec">${t('act.addDec')}</button></div>`;
+  else if (n.type === 'decision') acts = `<div class="acts"><button class="act ai" data-act="ai-out">${t(n.children.length ? 'act.aiOutMore' : 'act.aiOut')}</button><button class="act" data-act="add-out">${t('act.addOut')}</button></div>`;
+  else acts = `<div class="acts"><button class="act ai" data-act="ai-follow">${t('act.aiFollow')}</button><button class="act" data-act="add-q">${t('act.addQ')}</button></div>`;
+  const kids = n.children.length;
+  const fold = kids ? `<button class="fold" data-act="fold" title="${t(collapsed[n.id] ? 'fold.expand' : 'fold.collapse')}">${collapsed[n.id] ? '+' + (count(n) - 1) : '−'}</button>` : '';
+  return `<div class="tagrow"><span class="tag">${tag}</span>${by}${isRec ? `<span class="recbadge">${t('card.rec')}</span>` : ''}${n === root ? '' : `${hasOtherBranches(n) ? `<button class="x keep" data-act="keep" title="${t('card.keep')}" aria-label="${t('card.keep')}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="3" cy="8" r="1.8" fill="currentColor"/><circle cx="13" cy="8" r="1.8" fill="currentColor"/><path d="M5 8h6"/><path d="M5.5 6.5 8 3.5M5.5 9.5 8 12.5" stroke-opacity=".35" stroke-dasharray="1.5 2"/></svg></button>` : ''}<button class="x" data-act="del" title="${t('card.prune')}" aria-label="${t('card.prune')}">✂</button>`}</div>
+    <div class="txt" data-ph="${ph}">${esc(n.text)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}${acts}${fold}`;
+}
+
+function render() {
+  if (!root) return;
+  const world = $('#world');
+  const vis = [];
+  (function walk(n, d) { vis.push([n, d]); if (!collapsed[n.id]) n.children.forEach((c) => walk(c, d + 1)); })(root, 0);
+  const seen = new Set();
+  for (const [n] of vis) {
+    let el = els.get(n.id), isNew = false;
+    if (!el) { el = document.createElement('div'); el.dataset.id = n.id; world.appendChild(el); els.set(n.id, el); isNew = true; }
+    const parent = parentOf(root, n.id);
+    const isRec = n.type === 'decision' && parent && parent.rec && parent.rec.pickId === n.id;
+    el.className = `card ${n.type} ${n.tone || ''} ${sel === n.id ? 'sel' : ''} ${isRec ? 'isrec' : ''} ${isNew ? 'enter' : ''}`;
+    if (editingId !== n.id) el.innerHTML = cardHTML(n);
+    seen.add(n.id);
+  }
+  for (const [id, el] of els) if (!seen.has(id)) { el.remove(); els.delete(id); delete cur[id]; }
+  H = {}; for (const [n] of vis) H[n.id] = els.get(n.id).offsetHeight;
+
+  // tidy layout: leaves stacked, parents centred on their children
+  target = {};
+  const shift = (n, dx, dy) => { target[n.id].x += dx; target[n.id].y += dy; if (!collapsed[n.id]) n.children.forEach((c) => shift(c, dx, dy)); };
+  if (orient === 'v') {
+    // top-down: rows by depth, siblings side by side
+    const rowH = [];
+    for (const [n, d] of vis) rowH[d] = Math.max(rowH[d] || 0, H[n.id]);
+    const rowTop = [0];
+    for (let d = 1; d < rowH.length; d++) rowTop[d] = rowTop[d - 1] + rowH[d - 1] + ROWGAP;
+    (function lay(n, depth, left) {
+      const kids = collapsed[n.id] ? [] : n.children;
+      if (!kids.length) { target[n.id] = { x: left, y: rowTop[depth] }; return W; }
+      let t = left;
+      for (const c of kids) t += lay(c, depth + 1, t) + HGAP + (c.children.length && !collapsed[c.id] ? 18 : 0);
+      const first = kids[0], last = kids[kids.length - 1];
+      let x = (target[first.id].x + target[last.id].x) / 2, extra = 0;
+      if (x < left) { extra = left - x; kids.forEach((c) => shift(c, extra, 0)); x = left; }
+      target[n.id] = { x, y: rowTop[depth] };
+      return Math.max(t - HGAP - left + extra, x + W - left);
+    })(root, 0, 0);
+    const offx = -target[root.id].x - W / 2;
+    for (const id in target) target[id].x += offx;
+    animate(vis);
+    return;
+  }
+  (function lay(n, depth, top) {
+    const kids = collapsed[n.id] ? [] : n.children;
+    const h = H[n.id];
+    if (!kids.length) { target[n.id] = { x: depth * STEP, y: top }; return h; }
+    let t = top;
+    for (const c of kids) t += lay(c, depth + 1, t) + VGAP + (c.children.length && !collapsed[c.id] ? 8 : 0);
+    const first = kids[0], last = kids[kids.length - 1];
+    const cy = (target[first.id].y + H[first.id] / 2 + target[last.id].y + H[last.id] / 2) / 2;
+    let y = cy - h / 2, extra = 0;
+    if (y < top) { extra = top - y; kids.forEach((c) => shift(c, 0, extra)); y = top; }
+    target[n.id] = { x: depth * STEP, y };
+    const kidsBottom = t - VGAP - top + extra;
+    return Math.max(kidsBottom, y + h - top);
+  })(root, 0, 0);
+  // centre root on y=0
+  const off = -target[root.id].y - H[root.id] / 2;
+  for (const id in target) target[id].y += off;
+  animate(vis);
+}
+
+let animId = 0;
+function animate(vis) {
+  const from = {};
+  for (const [n] of vis) {
+    if (cur[n.id]) from[n.id] = { ...cur[n.id] };
+    else { const p = parentOf(root, n.id); from[n.id] = p && cur[p.id] ? (orient === 'v' ? { x: cur[p.id].x, y: cur[p.id].y + 40 } : { x: cur[p.id].x + 40, y: cur[p.id].y }) : { ...target[n.id] }; }
+  }
+  const id = ++animId, t0 = performance.now(), dur = 320;
+  const step = (now) => {
+    if (id !== animId) return;
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    for (const [n] of vis) {
+      const a = from[n.id], b = target[n.id];
+      cur[n.id] = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+      els.get(n.id).style.transform = `translate(${cur[n.id].x}px,${cur[n.id].y}px)`;
+    }
+    drawEdges(vis);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function edgeColor(n) {
+  if (n.type === 'decision') return 'var(--d)';
+  if (n.type === 'question') return 'var(--q)';
+  return `var(--${n.tone})`;
+}
+function drawEdges(vis) {
+  let out = '';
+  for (const [n] of vis) {
+    if (n === root) continue;
+    const p = parentOf(root, n.id);
+    if (!cur[p.id] || !cur[n.id]) continue;
+    let d;
+    if (orient === 'v') {
+      const x1 = cur[p.id].x + W / 2, y1 = cur[p.id].y + H[p.id];
+      const x2 = cur[n.id].x + W / 2, y2 = cur[n.id].y;
+      const my = (y1 + y2) / 2;
+      d = `M${x1} ${y1}C${x1} ${my},${x2} ${my},${x2} ${y2}`;
+    } else {
+      const x1 = cur[p.id].x + W, y1 = cur[p.id].y + H[p.id] / 2;
+      const x2 = cur[n.id].x, y2 = cur[n.id].y + H[n.id] / 2;
+      const mx = (x1 + x2) / 2;
+      d = `M${x1} ${y1}C${mx} ${y1},${mx} ${y2},${x2} ${y2}`;
+    }
+    const rec = p.type === 'question' && p.rec && p.rec.pickId === n.id;
+    out += `<path class="${rec ? 'rec' : ''}" d="${d}" stroke="${rec ? 'var(--star)' : edgeColor(n)}" stroke-opacity="${rec ? 1 : .55}" ${n.type === 'question' ? 'stroke-dasharray="5 6"' : ''}/>`;
+  }
+  $('#edges').innerHTML = out;
+}
+
+/* ================= Panel ================= */
+function renderPanel() {
+  if (!root) return;
+  const panel = $('#panel');
+  const drafts = {};
+  panel.querySelectorAll('textarea[data-k]').forEach((x) => (drafts[x.dataset.k] = x.value));
+  const focusK = refocus || (panel.contains(document.activeElement) && document.activeElement.dataset.k) || null;
+  refocus = null;
+  const n = find(root, sel) || root;
+  const q = questionOf(n);
+  const path = pathTo(root, q.id);
+  let h = '';
+  h += `<h4>${t('panel.current')}</h4><p class="pq">${esc(q.text)}</p>`;
+  if (path.length > 1) {
+    const qs = path.filter((x) => x.type === 'question' && x !== q);
+    h += `<div class="crumbs">${t('panel.from')}${qs.map((x) => `<a data-go="${x.id}">${esc(x.text.slice(0, 16))}${x.text.length > 16 ? '…' : ''}</a>`).join(' › ')}</div>`;
+  }
+
+  // 剪枝按鈕放在選取卡片的資訊正下方（根問題不能剪）
+  let pruneBtn = () => {
+    if (n === root) return '';
+    const k = count(n);
+    return `<button class="btn prune" data-p="prune" title="${t('card.prune')}">✂ ${k > 1 ? t('prune.btn', { n: k }) : t('prune.btnOne')}</button>`;
+  };
+  const keepBtn = () => {
+    if (n === root) return '';
+    const k = otherBranchCount(n);
+    return k ? `<button class="btn keep" data-p="keep" title="${t('card.keep')}">⟿ ${t('keep.btn', { n: k })}</button>` : '';
+  };
+  const pruneBtn0 = pruneBtn;
+  pruneBtn = () => pruneBtn0() + keepBtn();
+  if (n.type === 'question') h += pruneBtn();
+
+  if (n.type === 'outcome') {
+    h += `<h4>${t('panel.selOutcome')}</h4><div class="row"><div style="font-size:14px;line-height:1.6">${esc(n.text)}</div>
+      <div class="seg" data-seg="tone">${Object.entries(TONE).map(([k, v]) => `<button data-v="${k}" class="${n.tone === k ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+      <div class="seg" data-seg="like">${Object.entries(LIKE).map(([k, v]) => `<button data-v="${k}" class="${n.like === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
+    h += pruneBtn();
+  }
+
+  const dec = n.type === 'decision' ? n : n.type === 'outcome' ? parentOf(root, n.id) : null;
+  if (dec) {
+    const ocs = dec.children.filter((c) => c.type === 'outcome');
+    h += `<h4>${t(dec.type === 'outcome' ? 'panel.prevOutcome' : 'panel.selDecision')}</h4><p class="pd">${esc(dec.text)}</p>`;
+    if (n.type === 'decision') h += pruneBtn();
+    h += `<h4>${t('panel.outcomes', { n: ocs.length })}</h4>`;
+    h += ocs.length
+      ? `<div class="oclist">${ocs.map((o) => `<div class="oc ${o.tone}${o.id === n.id ? ' on' : ''}" data-go="${o.id}"><span class="tl">${TONE[o.tone].label}</span><span>${esc(o.text)}</span><span class="ll">${LIKE[o.like].label}</span></div>`).join('')}</div>`
+      : `<div class="empty">${t('panel.noOutcomes')}</div>`;
+    if (busy[dec.id]) h += `<div class="thinking"><i></i><i></i><i></i>${t('panel.outBusy')}</div>`;
+    h += `<div class="ocform" data-dec="${dec.id}"><textarea data-k="oc" rows="2" placeholder="${t('panel.outcomePh')}"></textarea>
+      <div class="seg" data-newseg="tone">${Object.entries(TONE).map(([k, v]) => `<button data-v="${k}" class="${newTone === k ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+      <div class="seg" data-newseg="like">${Object.entries(LIKE).map(([k, v]) => `<button data-v="${k}" class="${newLike === k ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+      <div class="ocbtns"><button class="btn" data-p="addoc">${t('panel.outcomeAdd')}</button><button class="btn aib" data-p="more" ${busy[dec.id] ? 'disabled' : ''}>${t('panel.aiMore')}</button></div></div>
+      <div class="mece">${t('panel.mece')}</div>`;
+  }
+
+  h += `<h4>${t('panel.rec')} ${q.children.length ? `<button class="btn" data-p="rec">${t(q.rec ? 'panel.recAgain' : 'panel.recAsk')}</button>` : ''}</h4>`;
+  if (recBusy[q.id]) h += `<div class="reccard"><div class="thinking" style="margin:0"><i></i><i></i><i></i>${t('panel.recBusy')}</div></div>`;
+  else if (q.rec) {
+    const pick = find(root, q.rec.pickId);
+    h += `<div class="reccard"><div class="pick" data-go="${q.rec.pickId}"><b>★</b><span>${esc(pick ? pick.text : '')}</span></div><p>${esc(q.rec.reason)}</p>${q.rec.tips && q.rec.tips.length ? `<ul>${q.rec.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      ${q.recStale ? `<div class="stale">${t('panel.stale')}</div>` : ''}</div>`;
+  } else h += `<div class="empty">${t(q.children.length ? 'panel.recEmpty' : 'panel.recNeedDec')}</div>`;
+
+  if (q.children.length) {
+    const max = Math.max(1, ...q.children.map((d) => Math.abs(score(d))));
+    h += `<h4>${t('panel.rank')}</h4><div class="rank">${q.children.map((d) => {
+      const s = score(d), w = Math.abs(s) / max * 50;
+      const c = s > 0.05 ? 'var(--good)' : s < -0.05 ? 'var(--bad)' : 'var(--muted)';
+      return `<div class="rk" data-go="${d.id}"><div class="t">${q.rec && q.rec.pickId === d.id ? '★ ' : ''}${esc(d.text)}</div><div class="v" style="color:${c}">${d.children.length ? fmt(s) : '—'}</div>
+        <div class="bar2"><i style="left:${s >= 0 ? 50 : 50 - w}%;width:${w}%;background:${c}"></i><i style="left:50%;width:1px;background:var(--line)"></i></div></div>`;
+    }).join('')}</div>`;
+  }
+
+  h += `<h4>${t('panel.advice')}</h4>`;
+  h += q.advice.map((a) => `<div class="adv"><span>${esc(a.text)}</span><button data-deladv="${a.id}" title="${t('card.del')}">✕</button></div>`).join('');
+  h += `<div class="advform"><textarea data-k="adv" placeholder="${t('panel.advicePh')}"></textarea><button class="btn" data-p="adv">${t('panel.adviceAdd')}</button></div>`;
+  h += `<div class="hint">${t('panel.hint')}</div><div class="copyright">© 2026 <a href="https://23daily.ai" target="_blank" rel="noopener">23daily.ai</a>.</div>`;
+  panel.innerHTML = h;
+  panel.querySelectorAll('textarea[data-k]').forEach((x) => { if (drafts[x.dataset.k]) x.value = drafts[x.dataset.k]; if (x.dataset.k === focusK) x.focus(); });
+}
+
+$('#panel').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) { sel = go.dataset.go; const t = find(root, sel); const p = pathTo(root, sel); p.forEach((x) => delete collapsed[x.id]); commit(); focusNode(t.id); return; }
+  const newSeg = e.target.closest('[data-newseg] button');
+  if (newSeg) { if (newSeg.parentNode.dataset.newseg === 'tone') newTone = newSeg.dataset.v; else newLike = newSeg.dataset.v; refocus = 'oc'; renderPanel(); return; }
+  const segBtn = e.target.closest('.seg button');
+  if (segBtn) { const n = find(root, sel); n[segBtn.parentNode.dataset.seg] = segBtn.dataset.v; markStale(n); commit(); return; }
+  const da = e.target.closest('[data-deladv]');
+  if (da) { const q = questionOf(find(root, sel) || root); q.advice = q.advice.filter((a) => a.id !== da.dataset.deladv); commit(); return; }
+  const p = e.target.closest('[data-p]');
+  if (!p) return;
+  const q = questionOf(find(root, sel) || root);
+  if (p.dataset.p === 'rec') aiRecommend(q);
+  if (p.dataset.p === 'prune') { prune(find(root, sel)); return; }
+  if (p.dataset.p === 'keep') { keepPath(find(root, sel)); return; }
+  if (p.dataset.p === 'addoc' || p.dataset.p === 'more') {
+    const dec = find(root, p.closest('.ocform').dataset.dec);
+    if (!dec) return;
+    if (p.dataset.p === 'more') { delete collapsed[dec.id]; aiOutcomes(dec); return; }
+    const ta = $('#panel textarea[data-k="oc"]'); const v = ta.value.trim(); if (!v) return ta.focus();
+    dec.children.push(node('outcome', v, 'me', { tone: newTone, like: newLike }));
+    delete collapsed[dec.id]; markStale(dec); ta.value = ''; refocus = 'oc'; commit();
+    return;
+  }
+  if (p.dataset.p === 'adv') {
+    const ta = $('#panel textarea[data-k="adv"]'); const v = ta.value.trim(); if (!v) return ta.focus();
+    q.advice.push({ id: DT.uid(), text: v, by: 'me' }); ta.value = ''; commit();
+  }
+});
+$('#panel').addEventListener('keydown', (e) => {
+  if (e.target.tagName !== 'TEXTAREA' || e.key !== 'Enter' || e.isComposing) return;
+  if (e.target.dataset.k === 'oc' && !e.shiftKey) { e.preventDefault(); $('#panel [data-p="addoc"]').click(); }
+  else if (e.target.dataset.k === 'adv' && (e.metaKey || e.ctrlKey)) $('#panel [data-p="adv"]').click();
+});
+
+/* ================= Card interactions ================= */
+const TONES = Object.keys(TONE), LIKES = Object.keys(LIKE);
+$('#world').addEventListener('click', (e) => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const n = find(root, card.dataset.id); if (!n) return;
+  const a = e.target.closest('[data-act]');
+  if (!a) { if (sel !== n.id) { sel = n.id; commit(); } return; }
+  e.stopPropagation();
+  sel = n.id;
+  switch (a.dataset.act) {
+    case 'ai-dec': delete collapsed[n.id]; aiDecisions(n).then(() => depth === 2 && Promise.all(n.children.filter((d) => !d.children.length).map(aiOutcomes))); break;
+    case 'add-dec': addManual(n, 'decision'); break;
+    case 'ai-out': delete collapsed[n.id]; aiOutcomes(n); break;
+    case 'add-out': addManual(n, 'outcome'); break;
+    case 'ai-follow': aiFollow(n); break;
+    case 'add-q': addResponse(n); break;
+    case 'tone': n.tone = TONES[(TONES.indexOf(n.tone) + 1) % 3]; markStale(n); commit(); break;
+    case 'like': n.like = LIKES[(LIKES.indexOf(n.like) + 1) % 3]; markStale(n); commit(); break;
+    case 'fold': collapsed[n.id] = !collapsed[n.id]; commit(); break;
+    case 'del': prune(n); break;
+    case 'keep': keepPath(n); break;
+  }
+});
+$('#world').addEventListener('dblclick', (e) => {
+  const t = e.target.closest('.txt'); if (!t) return;
+  edit(t.closest('.card').dataset.id);
+});
+function edit(id) {
+  const el = els.get(id); if (!el) return;
+  const t = el.querySelector('.txt');
+  editingId = id; t.contentEditable = 'true'; t.focus();
+  const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  t.onkeydown = (e) => { if ((e.key === 'Enter' && !e.shiftKey && !e.isComposing) || e.key === 'Escape') { e.preventDefault(); t.blur(); } };
+  t.onblur = () => {
+    t.contentEditable = 'false'; editingId = null; t.onblur = null;
+    const n = find(root, id); if (!n) return;
+    const v = t.innerText.trim();
+    if (!v) { if (n !== root) remove(n); }
+    else if (v !== n.text) { n.text = v; markStale(n); }
+    commit();
+  };
+}
+
+/* ================= Pan & zoom ================= */
+const stage = $('#stage');
+function applyView() { $('#world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
+let drag = null;
+stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.card')) return;
+  drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+  stage.setPointerCapture(e.pointerId); stage.classList.add('panning');
+});
+stage.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  view.x = drag.vx + dx; view.y = drag.vy + dy; applyView();
+});
+stage.addEventListener('pointerup', () => { if (drag && !drag.moved && sel !== root.id) { /* click on empty canvas keeps selection */ } drag = null; stage.classList.remove('panning'); });
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    zoomAt(mx, my, Math.exp(-e.deltaY * 0.01));
+  } else { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); }
+}, { passive: false });
+function zoomAt(mx, my, f) {
+  const k = Math.min(1.6, Math.max(0.15, view.k * f));
+  view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k; applyView();
+}
+$('#zoomIn').onclick = () => zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, 1.2);
+$('#zoomOut').onclick = () => zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, 1 / 1.2);
+function bounds() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const id in target) { const t = target[id]; x0 = Math.min(x0, t.x); y0 = Math.min(y0, t.y); x1 = Math.max(x1, t.x + W); y1 = Math.max(y1, t.y + (H[id] || 80)); }
+  return { x0, y0, x1, y1 };
+}
+function fit() {
+  const b = bounds(); if (!isFinite(b.x0)) return;
+  const sw = stage.clientWidth, sh = stage.clientHeight, pad = 48;
+  const k = Math.min(1, Math.max(0.15, Math.min((sw - pad * 2) / (b.x1 - b.x0), (sh - pad * 2) / (b.y1 - b.y0))));
+  view.k = k; view.x = (sw - (b.x1 - b.x0) * k) / 2 - b.x0 * k; view.y = (sh - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
+  $('#world').style.transition = 'transform .35s ease'; applyView();
+  setTimeout(() => ($('#world').style.transition = ''), 360);
+}
+function focusNode(id) {
+  const t = target[id]; if (!t) return;
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  const sx = t.x * view.k + view.x, sy = t.y * view.k + view.y;
+  if (sx > 40 && sx + W * view.k < sw - 40 && sy > 40 && sy + (H[id] || 80) * view.k < sh - 40) return;
+  if (orient === 'v') { view.x = sw / 2 - (t.x + W / 2) * view.k; view.y = sh * 0.25 - t.y * view.k; }
+  else { view.x = sw * 0.3 - t.x * view.k; view.y = sh / 2 - (t.y + (H[id] || 80) / 2) * view.k; }
+  $('#world').style.transition = 'transform .35s ease'; applyView();
+  setTimeout(() => ($('#world').style.transition = ''), 360);
+}
+$('#fitBtn').onclick = fit;
+let toastT;
+function toast(msg, actionLabel, action) {
+  const box = $('#toast'); box.textContent = msg; box.hidden = false;
+  if (actionLabel) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = actionLabel;
+    b.onclick = action; box.appendChild(b);
+  }
+  clearTimeout(toastT); toastT = setTimeout(hideToast, actionLabel ? 8000 : 6000);
+}
+function hideToast() { $('#toast').hidden = true; }
+AI.onError((e) => toast(t('toast.aiFail', { msg: e.message })));
+AI.onAuth(() => toast(t('login.unavailable')));
+// 語言切換：更新靜態文字後重畫首頁、卡片與面板（樹裡的內容本身不翻譯）
+function rerenderLang() {
+  setOrient(orient); renderLanding();
+  if (root) { render(); renderPanel(); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.lang-switch [data-lang]');
+  // 帶修飾鍵（開新分頁等）交給瀏覽器照連結開
+  if (!b || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (b.dataset.lang === lang) return;
+  setLang(b.dataset.lang);
+  rerenderLang();
+});
+applyStatic();
+renderLanding();
+setOrient(orient);
+// 從 Google 登入回來：成功就接著開始剛才的問題；失敗就把問題放回輸入框並說明原因
+(async () => {
+  const url = new URL(location.href);
+  const err = url.searchParams.get('login');
+  if (err) { url.searchParams.delete('login'); history.replaceState(null, '', url); }
+  // 登入成功：有設定 Google Ads 轉換標籤就回報一次
+  if (err === 'ok' && window.DT_ADS && DT_ADS.signup && window.gtag) gtag('event', 'conversion', { send_to: `${DT_ADS.id}/${DT_ADS.signup}` });
+  const pending = DT.Auth.takePending();
+  if (err && err !== 'ok') {
+    if (pending) { $('#askInput').value = pending; fitAsk(); }
+    toast(t(['cancelled', 'failed', 'expired', 'unavailable'].includes(err) ? 'login.' + err : 'login.failed'));
+    return;
+  }
+  if (pending && (await DT.Auth.check()).user) start(pending);
+})();
+$('#orientBtn').onclick = () => {
+  setOrient(orient === 'v' ? 'h' : 'v');
+  cur = {}; // re-place everything without sliding across the canvas
+  commit(); requestAnimationFrame(fit);
+};
+$('#panelBtn').onclick = () => document.body.classList.toggle('nopanel');
+$('#exportBtn').onclick = () => toast(t('export.soon'));
+document.addEventListener('keydown', (e) => {
+  if (editingId || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || $('#app').hidden) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel && sel !== root.id) prune(find(root, sel));
+  if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey) && !e.shiftKey && lastPrune) { e.preventDefault(); undoPrune(); }
+  if (e.key === 'Enter' && sel) { e.preventDefault(); edit(sel); }
+});
+
+// keep title & count fresh
+const _render = render;
+render = function () { _render(); if (root) { $('#title').textContent = root.text; $('#count').textContent = t('count', { n: count(root) }); } };
+</script>
+</body>
+</html>

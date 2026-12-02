@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.session-secret
+.users.db*
+.claude/
+.DS_Store
