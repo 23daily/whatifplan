@@ -58,6 +58,9 @@ def cfg():
 
 LANGS = ("en", "ja", "zh-Hant")
 
+# 只提供這幾個靜態檔，其他一律 404（不用黑名單：/%2eenv 這類編碼過的網址繞得過黑名單）
+STATIC_FILES = ("/icon.svg", "/apple-touch-icon.png", "/shared/core.js", "/shared/i18n.js")
+
 # /api/ai 只接受這個網站前端會送的請求形狀，避免被當成通用的 OpenAI 代理
 MAX_BODY = 128 * 1024        # 位元組
 MAX_PROMPT_CHARS = 60000     # 所有訊息加起來的字數
@@ -180,9 +183,6 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         query = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
-        # never serve dotfiles (.env) or the server source
-        if "/." in path or path.endswith(".py"):
-            return self.send_json(404, {"error": "not found"})
         # 舊網址（以前分成 a-canvas / b-columns 兩個方案）導回首頁
         if path.rstrip("/") in ("/a-canvas", "/b-columns"):
             query = self.path[len(path):]
@@ -218,7 +218,17 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/status":
             c = cfg()
             return self.send_json(200, {"ready": bool(c["key"]), "model": c["model"]})
-        return super().do_GET()
+        if path in STATIC_FILES:
+            return super().do_GET()
+        return self.send_json(404, {"error": "not found"})
+
+    def do_HEAD(self):
+        # SimpleHTTPRequestHandler 的 HEAD 不經過 do_GET，一樣只放行白名單
+        if self.path.split("?", 1)[0] in STATIC_FILES:
+            return super().do_HEAD()
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_POST(self):
         if self.path in ("/api/auth/dev", "/api/auth/logout"):
@@ -275,15 +285,19 @@ class Handler(SimpleHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=120) as r:
                 data = json.load(r)
             return self.send_json(200, {"content": data["choices"][0]["message"]["content"], "model": data.get("model")})
+        # 上游的錯誤訊息只記在伺服器 log，不回給瀏覽器（可能含部分 key 或內部設定）
         except urllib.error.HTTPError as e:
             raw = e.read().decode("utf-8", "replace")
             try:
-                msg = json.loads(raw)["error"]["message"]
+                detail = json.loads(raw)["error"]["message"]
             except Exception:
-                msg = raw[:300]
-            return self.send_json(e.code, {"error": msg})
+                detail = raw[:300]
+            print(f"[ai] upstream HTTP {e.code}: {detail}", flush=True)
+            code = e.code if e.code in (429, 503) else 502
+            return self.send_json(code, {"error": f"AI service error ({e.code})"})
         except Exception as e:  # network, timeout, bad JSON
-            return self.send_json(502, {"error": str(e)})
+            print(f"[ai] upstream failed: {type(e).__name__}: {e}", flush=True)
+            return self.send_json(502, {"error": "AI service unavailable"})
 
     def log_message(self, fmt, *args):
         if "/api/" in (self.path or ""):

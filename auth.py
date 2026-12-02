@@ -219,7 +219,7 @@ def callback(handler, query, root, on_login=None):
     claims = exchange_code(code, attempt["verifier"], callback_url(base), attempt["nonce"])
     if not claims:
         return with_param(return_to, "login", "failed"), [clear_login]
-    log(f"ok: {claims['email']}")
+    log("ok")  # 不把 email 寫進 log；使用者資料只在 users.db
     if on_login:
         on_login(claims)
     return with_param(return_to, "login", "ok"), [clear_login, session_cookie(root, claims, base)]
