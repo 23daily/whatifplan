@@ -34,11 +34,13 @@ python3 server.py         # → http://localhost:5178/
 | Variable | Required | What it does |
 |---|---|---|
 | `OPENAI_API_KEY` | for real AI | Without it the app uses built-in demo data. The key never leaves the server. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for sign-in | Users sign in with Google before using AI. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for sign-in | Users sign in with Google before using AI (unless `ALLOW_ANONYMOUS` is on). |
 | `OPENAI_MODEL` | no | Default `gpt-5-mini`. |
 | `OPENAI_REASONING_EFFORT` | no | `minimal` / `low` / `medium` / `high` for reasoning models. |
 | `OPENAI_BASE_URL` | no | Any OpenAI-compatible endpoint. |
 | `AI_DAILY_LIMIT` | no | AI requests per user per day. Default `100`, `0` = unlimited. |
+| `ALLOW_ANONYMOUS` | no | `true` lets people use the AI without signing in. Google sign-in still works but is optional. |
+| `ANON_DAILY_LIMIT`, `ANON_TOTAL_DAILY_LIMIT` | no | With `ALLOW_ANONYMOUS`: AI requests per IP per day (default `30`) and for all guests together (default `1000`). `0` = unlimited. |
 | `PUBLIC_BASE_URL` | in production | e.g. `https://whatif.example.com` |
 | `SESSION_SECRET` | no | Signs the session cookie. Generated into `.session-secret` if unset. |
 | `DECISION_DEV_AUTH` | no | `true` lets you skip Google with a local test account. Direct localhost connections only; always off when `PUBLIC_BASE_URL` is https. |

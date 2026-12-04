@@ -440,7 +440,7 @@
     // pending：登入回來後要自動開始的問題，先存在這個分頁的 sessionStorage。
     async ensure(pending) {
       const me = await this.check();
-      if (me.user) return 'ok';
+      if (me.user || me.anonymous) return 'ok';  // anonymous：伺服器開了免登入（ALLOW_ANONYMOUS）
       if (me.dev) {
         const r = await fetch('/api/auth/dev', { method: 'POST' }).catch(() => null);
         if (r && r.ok && (await this.check(true)).user) return 'ok';
@@ -481,6 +481,7 @@
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { Auth.me = null; const e = new Error('login_required'); e.loginRequired = true; throw e; }
       if (r.status === 429 && j.error === 'daily_limit') throw new Error(t('ai.limit', { n: j.limit }));
+      if (r.status === 429 && j.error === 'busy') throw new Error(t('ai.busy'));
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       return JSON.parse(j.content);
     },

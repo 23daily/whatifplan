@@ -12,9 +12,14 @@ API key 只放在伺服器端（環境變數或專案根目錄的 .env），不�
     GOOGLE_ADS_ID=AW-...           選填，Google Ads 代碼（gtag.js）；沒設定就不載入
     GOOGLE_ADS_SIGNUP_LABEL=...    選填，Google 登入成功時回報的轉換標籤
     AI_DAILY_LIMIT=100             選填，每個使用者每天最多呼叫幾次 AI（0 = 不限）
+    ALLOW_ANONYMOUS=true           選填，不登入也能用 AI（Google 登入仍可用，但不強制）
+    ANON_DAILY_LIMIT=30            選填，未登入時每個 IP 每天最多幾次 AI（0 = 不限）
+    ANON_TOTAL_DAILY_LIMIT=1000    選填，所有未登入訪客加起來每天最多幾次 AI（0 = 不限）
 
 啟動： python3 server.py  →  http://localhost:5178/
 """
+import hashlib
+import hmac
 import html
 import json
 import os
@@ -67,11 +72,31 @@ MAX_PROMPT_CHARS = 60000     # 所有訊息加起來的字數
 MAX_MESSAGES = 4
 
 
-def daily_limit():
+def env_int(name, default):
     try:
-        return max(0, int(os.environ.get("AI_DAILY_LIMIT", "100")))
+        return max(0, int(os.environ.get(name, str(default))))
     except ValueError:
-        return 100
+        return default
+
+
+def daily_limit():
+    return env_int("AI_DAILY_LIMIT", 100)
+
+
+def allow_anonymous():
+    return os.environ.get("ALLOW_ANONYMOUS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def client_ip(handler):
+    # 伺服器只聽 127.0.0.1；前面有 nginx 時真實來源在 X-Real-IP（nginx 會覆寫，訪客偽造不了）
+    return (handler.headers.get("X-Real-IP") or handler.client_address[0]).strip()[:64]
+
+
+def anon_user(handler):
+    """未登入的訪客：用 IP 加伺服器密鑰和日期算出的雜湊當代號，不存 IP 本身，每天換一個。"""
+    day = users.today()
+    digest = hmac.new(auth.secret(ROOT),f"{day}|{client_ip(handler)}".encode(), hashlib.sha256).hexdigest()
+    return {"sub": "anon:" + digest[:20], "email": None, "name": None}
 
 
 def clean_messages(body):
@@ -208,6 +233,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "user": user and {"email": user["email"], "name": user["name"]},
                 "google": auth.google_configured(),
                 "dev": auth.dev_available() and auth.is_local(self),
+                "anonymous": allow_anonymous(),
             })
         if path == "/api/auth/google/start":
             location, cookie = auth.start(self, query)
@@ -247,7 +273,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(404, {"error": "not found"})
         user = auth.get_user(self, ROOT)
         if not user:
-            return self.send_json(401, {"error": "login_required"})
+            if not allow_anonymous():
+                return self.send_json(401, {"error": "login_required"})
+            user = anon_user(self)
         c = cfg()
         if not c["key"]:
             return self.send_json(503, {"error": "伺服器沒有設定 OPENAI_API_KEY"})
@@ -264,9 +292,14 @@ class Handler(SimpleHTTPRequestHandler):
             messages = None
         if not messages:
             return self.send_json(400, {"error": "bad request"})
-        limit = daily_limit()
+        anon = user["sub"].startswith("anon:")
+        limit = env_int("ANON_DAILY_LIMIT", 30) if anon else daily_limit()
         if limit and users.ai_calls_today(user["sub"]) >= limit:
             return self.send_json(429, {"error": "daily_limit", "limit": limit})
+        total = env_int("ANON_TOTAL_DAILY_LIMIT", 1000)
+        if anon and total and users.anon_ai_calls_today() >= total:
+            print(f"[ai] anonymous daily total reached ({total})", flush=True)
+            return self.send_json(429, {"error": "busy"})
         users.record(user, "ai")
 
         payload = {
@@ -317,5 +350,7 @@ if __name__ == "__main__":
     a = ads_cfg()
     print(f"Google Ads：{a['id'] + ('，登入轉換 ' + a['signup'] if a['signup'] else '') if a else '未設定 GOOGLE_ADS_ID，不載入'}")
     print(f"使用者：目前 {users.total() if os.path.exists(users.DB) else 0} 人（詳細統計：python3 users.py）")
+    if allow_anonymous():
+        login += f"；免登入開啟（每個 IP 每天 {env_int('ANON_DAILY_LIMIT', 30) or '不限'} 次，全部訪客每天 {env_int('ANON_TOTAL_DAILY_LIMIT', 1000) or '不限'} 次）"
     print(f"登入：{login}；本機回呼網址 http://localhost:{PORT}/api/auth/google/callback")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

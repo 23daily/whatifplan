@@ -60,6 +60,10 @@ def _today(ts):
     return datetime.fromtimestamp(ts, TZ).strftime("%Y-%m-%d")
 
 
+def today():
+    return _today(time.time())
+
+
 def record(user, kind):
     """kind: 'login' | 'seen' | 'ai'。寫入失敗只印警告，不影響使用者操作。回傳是否為新使用者。"""
     if not user or not user.get("sub"):
@@ -67,6 +71,15 @@ def record(user, kind):
     now = int(time.time())
     login, ai = int(kind == "login"), int(kind == "ai")
     try:
+        if user["sub"].startswith("anon:"):
+            # 未登入的訪客只記每日次數（代號是每天換的雜湊），不進 users 表
+            with _lock, _conn() as c:
+                c.execute(
+                    """INSERT INTO daily (day, sub, ai_calls) VALUES (?, ?, ?)
+                       ON CONFLICT(day, sub) DO UPDATE SET ai_calls = ai_calls + excluded.ai_calls""",
+                    (_today(now), user["sub"], ai),
+                )
+            return False
         with _lock, _conn() as c:
             new = c.execute("SELECT 1 FROM users WHERE sub = ?", (user["sub"],)).fetchone() is None
             c.execute(
@@ -88,7 +101,18 @@ def record(user, kind):
         return False
 
 
-REAL = "sub NOT LIKE 'dev:%'"
+REAL = "sub NOT LIKE 'dev:%' AND sub NOT LIKE 'anon:%'"
+ANON = "sub LIKE 'anon:%'"
+
+
+def anon_ai_calls_today():
+    """所有未登入訪客今天加起來呼叫幾次 AI。讀取失敗時回傳 0。"""
+    try:
+        with _conn() as c:
+            return c.execute(f"SELECT COALESCE(SUM(ai_calls), 0) FROM daily WHERE {ANON} AND day = ?", (today(),)).fetchone()[0]
+    except Exception as e:
+        print(f"[users] 讀取失敗：{type(e).__name__}: {e}", flush=True)
+        return 0
 
 
 def ai_calls_today(sub):
@@ -123,6 +147,9 @@ def stats():
             "days": c.execute(
                 f"""SELECT day, COUNT(*), SUM(ai_calls) FROM daily WHERE {REAL} AND day > ? GROUP BY day ORDER BY day""", (day(14),)
             ).fetchall(),
+            "anon_days": dict((d, (n, calls)) for d, n, calls in c.execute(
+                f"""SELECT day, COUNT(*), SUM(ai_calls) FROM daily WHERE {ANON} AND day > ? GROUP BY day""", (day(14),)
+            ).fetchall()),
         }
     return s
 
@@ -136,10 +163,13 @@ def main():
     print(f"新使用者　　　近 7 天 {s['new_7d']}・近 30 天 {s['new_30d']}")
     print(f"活躍人數　　　今天 {s['dau']}・近 7 天 {s['wau']}・近 30 天 {s['mau']}")
     print(f"AI 呼叫總數　 {s['ai_calls']}")
-    if s["days"]:
-        print("\n最近 14 天（日期　活躍人數　AI 呼叫）")
-        for d, n, calls in s["days"]:
-            print(f"  {d}　{n:>4}　{calls:>6}")
+    days = {d: (n, calls) for d, n, calls in s["days"]}
+    if days or s["anon_days"]:
+        print("\n最近 14 天（日期　登入者人數　AI 呼叫｜未登入訪客數　AI 呼叫）")
+        for d in sorted(set(days) | set(s["anon_days"])):
+            n, calls = days.get(d, (0, 0))
+            an, acalls = s["anon_days"].get(d, (0, 0))
+            print(f"  {d}　{n:>4}　{calls:>6}｜{an:>4}　{acalls:>6}")
     if "--list" in sys.argv:
         with _conn() as c:
             rows = c.execute(

@@ -34,11 +34,13 @@ python3 server.py         # → http://localhost:5178/
 | 變數 | 必填 | 說明 |
 |---|---|---|
 | `OPENAI_API_KEY` | 要用真的 AI 時 | 沒有的話會用內建的示範資料。key 只留在伺服器，不會送到瀏覽器。 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 登入需要 | 使用 AI 前要先用 Google 登入。 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 登入需要 | 使用 AI 前要先用 Google 登入（開了 `ALLOW_ANONYMOUS` 就不強制）。 |
 | `OPENAI_MODEL` | 否 | 預設 `gpt-5-mini`。 |
 | `OPENAI_REASONING_EFFORT` | 否 | 推理模型可設 `minimal` / `low` / `medium` / `high`。 |
 | `OPENAI_BASE_URL` | 否 | 任何相容 OpenAI 格式的端點。 |
 | `AI_DAILY_LIMIT` | 否 | 每人每天最多呼叫幾次 AI，預設 `100`，`0` 表示不限。 |
+| `ALLOW_ANONYMOUS` | 否 | 設成 `true` 時不用登入也能用 AI；Google 登入仍可用，但不強制。 |
+| `ANON_DAILY_LIMIT`、`ANON_TOTAL_DAILY_LIMIT` | 否 | 開了 `ALLOW_ANONYMOUS` 時：每個 IP 每天的 AI 次數（預設 `30`），以及所有未登入訪客加起來的每日上限（預設 `1000`）。`0` 表示不限。 |
 | `PUBLIC_BASE_URL` | 正式環境需要 | 例如 `https://whatif.example.com` |
 | `SESSION_SECRET` | 否 | 簽 session cookie 的金鑰，沒設定會自動產生並存在 `.session-secret`。 |
 | `DECISION_DEV_AUTH` | 否 | `true` 時本機可跳過 Google、用測試帳號登入。只接受直接連到本機的請求；`PUBLIC_BASE_URL` 是 https 時一律停用。 |

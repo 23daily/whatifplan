@@ -34,11 +34,13 @@ python3 server.py         # → http://localhost:5178/
 | 変数 | 必須 | 内容 |
 |---|---|---|
 | `OPENAI_API_KEY` | 本物の AI を使うなら | ない場合は内蔵のデモデータで動きます。キーはサーバーの外に出ません。 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | ログインに必要 | AI を使う前に Google でログインします。 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | ログインに必要 | AI を使う前に Google でログインします（`ALLOW_ANONYMOUS` のときは任意）。 |
 | `OPENAI_MODEL` | いいえ | 既定は `gpt-5-mini`。 |
 | `OPENAI_REASONING_EFFORT` | いいえ | 推論モデル用：`minimal` / `low` / `medium` / `high`。 |
 | `OPENAI_BASE_URL` | いいえ | OpenAI 互換の任意のエンドポイント。 |
 | `AI_DAILY_LIMIT` | いいえ | 1 人 1 日あたりの AI 呼び出し回数。既定 `100`、`0` で無制限。 |
+| `ALLOW_ANONYMOUS` | いいえ | `true` でログインせずに AI を使えます。Google ログインも使えますが必須ではありません。 |
+| `ANON_DAILY_LIMIT`、`ANON_TOTAL_DAILY_LIMIT` | いいえ | `ALLOW_ANONYMOUS` のとき：IP ごとの 1 日の AI 回数（既定 `30`）と、ゲスト全体の 1 日の上限（既定 `1000`）。`0` で無制限。 |
 | `PUBLIC_BASE_URL` | 本番環境で | 例：`https://whatif.example.com` |
 | `SESSION_SECRET` | いいえ | セッション Cookie の署名鍵。未設定なら `.session-secret` に自動生成。 |
 | `DECISION_DEV_AUTH` | いいえ | `true` で Google を使わずローカルのテストアカウントでログイン。localhost への直接接続のみ、`PUBLIC_BASE_URL` が https のときは常に無効。 |
